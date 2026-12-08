@@ -33,29 +33,41 @@ export function JoinGamePage() {
 
   return (
     <section className="panel">
-      <div className="panel-heading">
+      <div className="panel-heading panel-heading-stack">
         <p className="eyebrow">Join game</p>
         <h2>Enter room code to watch the live game</h2>
       </div>
 
-      <form className="form-grid" onSubmit={handleSubmit}>
-        <label>
-          <span>Room code</span>
-          <input
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            maxLength={6}
-            placeholder="e.g., 1234"
-            autoFocus
+      <div className="split-feature-grid">
+        <div>
+          <form className="form-grid" onSubmit={handleSubmit}>
+            <label>
+              <span>Room code</span>
+              <input
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                maxLength={6}
+                placeholder="e.g., 1234"
+                autoFocus
+              />
+            </label>
+
+            <button type="submit" disabled={loading || !code.trim()}>
+              {loading ? 'Joining...' : 'Join room'}
+            </button>
+          </form>
+
+          {error ? <p className="error-text">{error}</p> : null}
+        </div>
+
+        <div className="split-feature-media">
+          <img
+            src="/join-room-banner.jpg"
+            alt="Players welcoming a guest to a live card game table"
+            loading="lazy"
           />
-        </label>
-
-        <button type="submit" disabled={loading || !code.trim()}>
-          {loading ? 'Joining...' : 'Join room'}
-        </button>
-      </form>
-
-      {error ? <p className="error-text">{error}</p> : null}
+        </div>
+      </div>
     </section>
   );
 }

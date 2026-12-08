@@ -85,11 +85,15 @@ export function CreateGamePage() {
   return (
     <section className="create-game-shell">
       <div className="create-game-hero panel">
-        <div>
+        <div className="create-game-hero-heading">
           <p className="eyebrow">Create game</p>
           <h2>Build your table in seconds</h2>
-          <p className="muted">Configure room settings, preview deck usage, then invite players.</p>
         </div>
+
+        <p className="muted create-game-hero-subtitle">
+          Configure room settings, preview deck usage, then invite players.
+        </p>
+
         <div className="create-game-chip-row" aria-label="Deck quick stats">
           <article className="create-game-chip">
             <span>Deck size</span>
@@ -103,6 +107,14 @@ export function CreateGamePage() {
             <span>Unused cards</span>
             <strong>{unusedCards}</strong>
           </article>
+        </div>
+
+        <div className="split-feature-media create-hero-media">
+          <img
+            src="/create-game-banner.jpg"
+            alt="Host dealing cards at the family card table"
+            loading="lazy"
+          />
         </div>
       </div>
 
