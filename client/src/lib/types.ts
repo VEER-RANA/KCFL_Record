@@ -37,6 +37,14 @@ export interface BidCell {
   status: 'success' | 'fail';
 }
 
+export interface SavedPlayer {
+  id: string;
+  name: string;
+  defaultColor?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface GameSnapshot {
   id: string;
   code: string;

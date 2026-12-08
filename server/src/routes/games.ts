@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { createGame, getGame, addPlayerToGame, renamePlayer, updateBid, extendGameDistribution, listGames, endGame } from '../store/gameStore.js';
+import { createGame, getGame, addPlayerToGame, renamePlayer, removePlayerFromGame, updateBid, extendGameDistribution, listGames, endGame } from '../store/gameStore.js';
 import { emitGameUpdate } from '../socket.js';
 
 const router = Router();
 
 const createGameSchema = z.object({
-  name: z.string().min(2),
-  superPlayerName: z.string().min(2),
+  name: z.string().trim().min(2, 'Game name must be at least 2 characters'),
+  superPlayerName: z.string().trim().min(2, 'Super player name must be at least 2 characters'),
   settings: z.object({
     playerCount: z.number().int().min(2).max(15),
     maxCardsPerPlayer: z.number().int().min(1),
@@ -25,7 +25,7 @@ const createGameSchema = z.object({
 });
 
 const addPlayerSchema = z.object({
-  playerName: z.string().min(2),
+  playerName: z.string().trim().min(2, 'Player name must be at least 2 characters'),
   color: z.string().min(3).optional()
 });
 
@@ -84,6 +84,22 @@ router.post('/:code/add-player', async (request, response) => {
   response.json({ game });
 });
 
+router.delete('/:code/players/:playerId', async (request, response) => {
+  const result = await removePlayerFromGame(request.params.code, request.params.playerId);
+  if (result.status === 'not_found') {
+    response.status(404).json({ message: 'Game or player not found' });
+    return;
+  }
+
+  if (result.status === 'super_player') {
+    response.status(400).json({ message: 'Cannot remove the super player' });
+    return;
+  }
+
+  emitGameUpdate(result.game.code, result.game);
+  response.json({ game: result.game });
+});
+
 router.post('/:code/join', async (request, response) => {
   const parsed = addPlayerSchema.safeParse(request.body);
   if (!parsed.success) {
@@ -101,9 +117,25 @@ router.post('/:code/join', async (request, response) => {
   response.json({ game });
 });
 
+router.delete('/:code/players/:playerId', async (request, response) => {
+  const result = await removePlayerFromGame(request.params.code, request.params.playerId);
+  if (result.status === 'not_found') {
+    response.status(404).json({ message: 'Game or player not found' });
+    return;
+  }
+
+  if (result.status === 'super_player') {
+    response.status(400).json({ message: 'Cannot remove the super player' });
+    return;
+  }
+
+  emitGameUpdate(result.game.code, result.game);
+  response.json({ game: result.game });
+});
+
 const renamePlayerSchema = z.object({
   playerId: z.string().min(2),
-  newName: z.string().min(2)
+  newName: z.string().trim().min(2, 'Player name must be at least 2 characters')
 });
 
 router.patch('/:code/rename-player', async (request, response) => {
@@ -123,6 +155,22 @@ router.patch('/:code/rename-player', async (request, response) => {
   response.json({ game });
 });
 
+router.delete('/:code/players/:playerId', async (request, response) => {
+  const result = await removePlayerFromGame(request.params.code, request.params.playerId);
+  if (result.status === 'not_found') {
+    response.status(404).json({ message: 'Game or player not found' });
+    return;
+  }
+
+  if (result.status === 'super_player') {
+    response.status(400).json({ message: 'Cannot remove the super player' });
+    return;
+  }
+
+  emitGameUpdate(result.game.code, result.game);
+  response.json({ game: result.game });
+});
+
 router.patch('/:code/bids', async (request, response) => {
   const parsed = bidSchema.safeParse(request.body);
   if (!parsed.success) {
@@ -140,6 +188,22 @@ router.patch('/:code/bids', async (request, response) => {
   response.json({ game });
 });
 
+router.delete('/:code/players/:playerId', async (request, response) => {
+  const result = await removePlayerFromGame(request.params.code, request.params.playerId);
+  if (result.status === 'not_found') {
+    response.status(404).json({ message: 'Game or player not found' });
+    return;
+  }
+
+  if (result.status === 'super_player') {
+    response.status(400).json({ message: 'Cannot remove the super player' });
+    return;
+  }
+
+  emitGameUpdate(result.game.code, result.game);
+  response.json({ game: result.game });
+});
+
 router.post('/:code/distribution/extend', async (request, response) => {
   const parsed = extendDistributionSchema.safeParse(request.body);
   if (!parsed.success) {
@@ -155,6 +219,22 @@ router.post('/:code/distribution/extend', async (request, response) => {
 
   emitGameUpdate(game.code, game);
   response.json({ game });
+});
+
+router.delete('/:code/players/:playerId', async (request, response) => {
+  const result = await removePlayerFromGame(request.params.code, request.params.playerId);
+  if (result.status === 'not_found') {
+    response.status(404).json({ message: 'Game or player not found' });
+    return;
+  }
+
+  if (result.status === 'super_player') {
+    response.status(400).json({ message: 'Cannot remove the super player' });
+    return;
+  }
+
+  emitGameUpdate(result.game.code, result.game);
+  response.json({ game: result.game });
 });
 
 router.post('/:code/end-game', async (request, response) => {

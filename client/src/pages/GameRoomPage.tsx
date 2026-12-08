@@ -43,6 +43,82 @@ export function GameRoomPage() {
   const isViewer = new URLSearchParams(window.location.search).get('viewer') === 'true';
   const playerColumns = useMemo(() => game?.players ?? [], [game?.players]);
 
+  const getPlayerShortName = (name: string) => {
+    const compactName = name.replace(/\s+/g, '').trim();
+    if (!compactName) {
+      return '';
+    }
+
+    const firstLetter = compactName.charAt(0);
+    const lastTwoLetters = compactName.slice(-2);
+    return `${firstLetter}${lastTwoLetters}`.toUpperCase();
+  };
+
+  const playerShortNames = useMemo(() => {
+    const entries = playerColumns.map((player) => {
+      const compact = player.name.replace(/\s+/g, '').trim();
+      const base = getPlayerShortName(player.name);
+      return { id: player.id, compact, base };
+    });
+
+    const resolved: Record<string, string> = {};
+    const byBase = new Map<string, typeof entries>();
+
+    for (const entry of entries) {
+      const group = byBase.get(entry.base) ?? [];
+      group.push(entry);
+      byBase.set(entry.base, group);
+    }
+
+    for (const [base, group] of byBase.entries()) {
+      if (group.length === 1) {
+        resolved[group[0].id] = base;
+        continue;
+      }
+
+      let pending = [...group];
+      const maxLen = Math.max(...pending.map((item) => item.compact.length));
+
+      for (let prefixLen = 2; prefixLen <= maxLen && pending.length > 1; prefixLen++) {
+        const byCandidate = new Map<string, typeof pending>();
+
+        for (const item of pending) {
+          const candidate =
+            !item.compact
+              ? ''
+              : prefixLen + 2 >= item.compact.length
+                ? item.compact.toUpperCase()
+                : `${item.compact.slice(0, prefixLen)}${item.compact.slice(-2)}`.toUpperCase();
+
+          const bucket = byCandidate.get(candidate) ?? [];
+          bucket.push(item);
+          byCandidate.set(candidate, bucket);
+        }
+
+        const nextPending: typeof pending = [];
+        for (const [candidate, bucket] of byCandidate.entries()) {
+          if (bucket.length === 1) {
+            resolved[bucket[0].id] = candidate;
+          } else {
+            nextPending.push(...bucket);
+          }
+        }
+        pending = nextPending;
+      }
+
+      if (pending.length === 1) {
+        resolved[pending[0].id] = pending[0].compact ? pending[0].compact.toUpperCase() : base;
+      } else {
+        pending.forEach((item, index) => {
+          const fallbackBase = item.compact ? item.compact.toUpperCase() : base;
+          resolved[item.id] = `${fallbackBase}${index + 1}`;
+        });
+      }
+    }
+
+    return resolved;
+  }, [playerColumns]);
+
   const getLocalPlayerId = (code: string) => {
     if (typeof window === 'undefined') return null;
     return window.localStorage.getItem(`kcfl-player:${code}`);
@@ -123,7 +199,7 @@ export function GameRoomPage() {
   }, [params.code, withLoading]);
 
   useEffect(() => {
-    const code = params.code ?? game?.code;
+    const code = params.code ?? '';
     if (!code) {
       return;
     }
@@ -152,8 +228,34 @@ export function GameRoomPage() {
       }
     }
 
+    function syncLatestGame() {
+      if (!code || currentGameCodeRef.current !== code) return;
+      void fetchGame(code)
+        .then((response) => {
+          if (currentGameCodeRef.current === code) {
+            setGame(response.game);
+            populateBidsFromGame(response.game);
+          }
+        })
+        .catch(() => {
+          // Ignore transient sync errors; next update or reconnect will retry.
+        });
+    }
+
     function handleSocketConnect() {
       socket.emit('game:join', code);
+      syncLatestGame();
+    }
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'visible') {
+        if (!socket.connected) {
+          socket.connect();
+        } else {
+          socket.emit('game:join', code);
+          syncLatestGame();
+        }
+      }
     }
 
     // Leave the previous room and register listeners before connecting. Joining
@@ -165,6 +267,7 @@ export function GameRoomPage() {
     socket.on('game:update', handleGameUpdate);
     socket.on('bid:live', handleLiveBid);
     socket.on('connect', handleSocketConnect);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     if (socket.connected) {
       socket.emit('game:join', code);
@@ -176,10 +279,11 @@ export function GameRoomPage() {
       socket.off('game:update', handleGameUpdate);
       socket.off('bid:live', handleLiveBid);
       socket.off('connect', handleSocketConnect);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       socket.emit('game:leave');
       currentGameCodeRef.current = '';
     };
-  }, [params.code, game?.code]);
+  }, [params.code]);
 
   useEffect(() => {
     if (game?.status === 'finished') {
@@ -553,17 +657,6 @@ export function GameRoomPage() {
     navigate('/create', { replace: true });
   };
 
-  const getPlayerShortName = (name: string) => {
-    const compactName = name.replace(/\s+/g, '').trim();
-    if (!compactName) {
-      return '';
-    }
-
-    const firstLetter = compactName.charAt(0);
-    const lastTwoLetters = compactName.slice(-2);
-    return `${firstLetter}${lastTwoLetters}`.toUpperCase();
-  };
-
   const getCardShortLabel = (label: string) => {
     const normalized = label.toLowerCase();
     const suitSymbol = normalized.includes('heart')
@@ -618,7 +711,7 @@ export function GameRoomPage() {
         return (
           <div className="bid-controls">
             <div className="bid-input-wrap">
-              <span className="bid-label">{getPlayerShortName(player.name)}</span>
+              <span className="bid-label">{playerShortNames[player.id] ?? getPlayerShortName(player.name)}</span>
               <input
                 type="number"
                 min="0"
@@ -956,7 +1049,7 @@ export function GameRoomPage() {
             {playerColumns.map((player) => (
               <li key={player.id}>
                 <span>{player.name}</span>
-                <strong>{getPlayerShortName(player.name)}</strong>
+                <strong>{playerShortNames[player.id] ?? getPlayerShortName(player.name)}</strong>
               </li>
             ))}
           </ul>
@@ -978,7 +1071,7 @@ export function GameRoomPage() {
                     >
                       <span className="player-dot" aria-hidden="true" />
                       <span className="player-name-short" aria-label={player.name}>
-                        {getPlayerShortName(player.name)}
+                        {playerShortNames[player.id] ?? getPlayerShortName(player.name)}
                       </span>
                     </th>
                   ))}

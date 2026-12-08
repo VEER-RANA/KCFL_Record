@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { CreateGamePage } from './CreateGamePage';
 import { JoinGamePage } from './JoinGamePage';
+import { PlayersPage } from './PlayersPage';
 
-type EntryMode = 'join' | 'create';
+type EntryMode = 'join' | 'create' | 'players';
 
 interface EntryPageProps {
   initialMode: EntryMode;
@@ -35,10 +36,18 @@ export function EntryPage({ initialMode }: EntryPageProps) {
           >
             Create game
           </button>
+          <button
+            type="button"
+            className={`entry-switch-btn ${mode === 'players' ? 'active' : ''}`}
+            onClick={() => setMode('players')}
+            aria-pressed={mode === 'players'}
+          >
+            Players
+          </button>
         </div>
       </header>
 
-      {mode === 'join' ? <JoinGamePage /> : <CreateGamePage />}
+      {mode === 'join' ? <JoinGamePage /> : mode === 'create' ? <CreateGamePage /> : <PlayersPage />}
     </section>
   );
 }
