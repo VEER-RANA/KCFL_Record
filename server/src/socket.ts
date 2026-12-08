@@ -33,8 +33,13 @@ export function initializeSocket(server: HttpServer, corsOrigin: string | string
 
     // Handle live bid updates from super player
     socket.on('bid:live', (payload: unknown) => {
-      if (currentRoom) {
-        io?.to(currentRoom).emit('bid:live', payload);
+      const targetRoom =
+        currentRoom ??
+        (typeof payload === 'object' && payload !== null && 'gameCode' in payload
+          ? String((payload as { gameCode?: unknown }).gameCode ?? '')
+          : '');
+      if (targetRoom) {
+        io?.to(targetRoom).emit('bid:live', payload);
       }
     });
 

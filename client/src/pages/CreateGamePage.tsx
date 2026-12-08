@@ -42,16 +42,21 @@ export function CreateGamePage() {
     }
   }, [form.maxCardsPerPlayer, maxAllowedCardsPerPlayer]);
 
+  const isGameNameTooShort = form.name.trim().length === 1;
+  const isSuperNameTooShort = form.superPlayerName.trim().length === 1;
+  const isFormInvalid = form.name.trim().length < 2 || form.superPlayerName.trim().length < 2;
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (isFormInvalid) return;
     setLoading(true);
     setError('');
 
     try {
       const response = await withLoading('Loading table...', () =>
         createGame({
-          name: form.name,
-          superPlayerName: form.superPlayerName,
+          name: form.name.trim(),
+          superPlayerName: form.superPlayerName.trim(),
           settings: {
             playerCount: form.playerCount,
             maxCardsPerPlayer: form.maxCardsPerPlayer,
@@ -110,11 +115,27 @@ export function CreateGamePage() {
           <div className="form-grid create-form-grid">
             <label>
               <span>Game name</span>
-              <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+              <input
+                value={form.name}
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+                minLength={2}
+                maxLength={60}
+              />
+              {isGameNameTooShort ? (
+                <small className="error-text">Game name must be at least 2 characters.</small>
+              ) : null}
             </label>
             <label>
               <span>Your name (super player)</span>
-              <input value={form.superPlayerName} onChange={(event) => setForm({ ...form, superPlayerName: event.target.value })} />
+              <input
+                value={form.superPlayerName}
+                onChange={(event) => setForm({ ...form, superPlayerName: event.target.value })}
+                minLength={2}
+                maxLength={40}
+              />
+              {isSuperNameTooShort ? (
+                <small className="error-text">Player name must be at least 2 characters.</small>
+              ) : null}
             </label>
             <NumberStepper
               label="Player count"
@@ -170,7 +191,7 @@ export function CreateGamePage() {
               <span>Include without-sir cards in the suit cycle</span>
             </label>
 
-            <button type="submit" disabled={loading}>
+            <button type="submit" disabled={loading || isFormInvalid}>
               {loading ? 'Creating...' : 'Next: Add players'}
             </button>
           </div>

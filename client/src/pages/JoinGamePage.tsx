@@ -12,7 +12,8 @@ export function JoinGamePage() {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!code.trim()) {
+    const trimmedCode = code.trim();
+    if (!trimmedCode) {
       setError('Room code is required');
       return;
     }
@@ -21,8 +22,8 @@ export function JoinGamePage() {
     setError('');
 
     try {
-      await withLoading('Loading table...', () => fetchGame(code));
-      navigate(`/game/${code}?viewer=true`);
+      await withLoading('Loading table...', () => fetchGame(trimmedCode));
+      navigate(`/game/${trimmedCode}?viewer=true`);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Room not found');
     } finally {

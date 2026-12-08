@@ -25,6 +25,7 @@ export function App() {
         <Route path="/" element={<Navigate to="/join" replace />} />
         <Route path="/create" element={<EntryPage initialMode="create" />} />
         <Route path="/join" element={<EntryPage initialMode="join" />} />
+        <Route path="/players" element={<EntryPage initialMode="players" />} />
         <Route path="/game/:code/add-players" element={<AddPlayersPage />} />
         <Route path="/game/:code" element={<GameRoomPage />} />
       </Routes>

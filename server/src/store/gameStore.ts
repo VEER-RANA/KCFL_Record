@@ -196,6 +196,61 @@ export async function renamePlayer(code: string, playerId: string, newName: stri
   return savedDoc ? toSnapshot(savedDoc as Record<string, unknown>) : null;
 }
 
+export async function removePlayerFromGame(
+  code: string,
+  playerId: string
+): Promise<{ status: 'ok'; game: GameSnapshot } | { status: 'not_found' } | { status: 'super_player' }> {
+  const game = await getGame(code);
+  if (!game) {
+    return { status: 'not_found' };
+  }
+
+  const target = game.players.find((p) => p.id === playerId);
+  if (!target) {
+    return { status: 'not_found' };
+  }
+
+  if (target.isSuperPlayer) {
+    return { status: 'super_player' };
+  }
+
+  const nextPlayers = game.players.filter((p) => p.id !== playerId);
+  const nextBids: GameSnapshot['bids'] = {};
+  for (const [roundKey, roundBids] of Object.entries(game.bids ?? {})) {
+    const filteredRound: Record<string, BidCell> = {};
+    for (const [pid, cell] of Object.entries(roundBids)) {
+      if (pid !== playerId) {
+        filteredRound[pid] = cell;
+      }
+    }
+    nextBids[Number(roundKey)] = filteredRound;
+  }
+
+  const nextGame: GameSnapshot = {
+    ...game,
+    players: nextPlayers,
+    bids: nextBids,
+    distribution: buildDistribution(nextPlayers, game.settings),
+    ranking: calculateRanking(nextPlayers)
+  };
+
+  const savedDoc = await GameModel.findOneAndUpdate(
+    { code },
+    {
+      $set: {
+        ...toPersistence(nextGame),
+        expiresAt: getExpiryDate()
+      }
+    },
+    { new: true, lean: true }
+  );
+
+  if (!savedDoc) {
+    return { status: 'not_found' };
+  }
+
+  return { status: 'ok', game: toSnapshot(savedDoc as Record<string, unknown>) };
+}
 
 export async function extendGameDistribution(code: string, rowsToAdd: number) {
   const game = await getGame(code);
@@ -225,32 +280,32 @@ export async function extendGameDistribution(code: string, rowsToAdd: number) {
 }
 
 export async function updateBid(code: string, round: number, playerId: string, bid: number, completed: boolean) {
-  const game = await getGame(code);
-  if (!game) {
+  const bidCell: BidCell = {
+    bid,
+    completed,
+    status: completed ? 'success' : 'fail'
+  };
+
+  // Atomically update only this player's bid cell so concurrent bid writes never overwrite each other.
+  const updatedDoc = await GameModel.findOneAndUpdate(
+    { code },
+    {
+      $set: {
+        [`bids.${round}.${playerId}`]: bidCell,
+        expiresAt: getExpiryDate()
+      }
+    },
+    { new: true, lean: true }
+  );
+
+  if (!updatedDoc) {
     return null;
   }
 
-  const existingBid = game.bids[round]?.[playerId];
+  const game = toSnapshot(updatedDoc as Record<string, unknown>);
+  const nextPlayers = rebuildPlayerScores(game);
 
-  const roundBids = game.bids[round] ?? {};
-  const nextBidsForPlayers: GameSnapshot['bids'] = {
-    ...game.bids,
-    [round]: {
-      ...roundBids,
-      [playerId]: {
-        bid,
-        completed,
-        status: (completed ? 'success' : 'fail') as BidCell['status']
-      }
-    }
-  };
-
-  const nextPlayers = rebuildPlayerScores({
-    ...game,
-    bids: nextBidsForPlayers
-  });
-
-  const updatedRoundBids = nextBidsForPlayers[round];
+  const updatedRoundBids = game.bids[round] ?? {};
   const allRoundBidsSubmitted = game.players.every((player) => {
     const bidEntry = updatedRoundBids[player.id];
     return bidEntry && (bidEntry.status === 'success' || bidEntry.status === 'fail');
@@ -261,19 +316,15 @@ export async function updateBid(code: string, round: number, playerId: string, b
     roundCompletionTimes[round] = Date.now();
   }
 
-  const nextGame: GameSnapshot = {
-    ...game,
-    players: nextPlayers,
-    bids: nextBidsForPlayers,
-    ranking: calculateRanking(nextPlayers),
-    roundCompletionTimes
-  };
+  const nextRanking = calculateRanking(nextPlayers);
 
   const savedDoc = await GameModel.findOneAndUpdate(
     { code },
     {
       $set: {
-        ...toPersistence(nextGame),
+        players: nextPlayers,
+        ranking: nextRanking,
+        roundCompletionTimes,
         expiresAt: getExpiryDate()
       }
     },

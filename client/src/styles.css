@@ -1216,6 +1216,24 @@ input[type='color'] {
   transform: none;
 }
 
+.player-remove-btn {
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(143, 29, 20, 0.28);
+  background: rgba(143, 29, 20, 0.08);
+  color: var(--accent-2);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: none;
+  flex-shrink: 0;
+}
+
+.player-remove-btn:hover:not(:disabled) {
+  background: rgba(143, 29, 20, 0.16);
+}
+
 .player-inline-edit {
   flex: 1;
   min-width: 0;
@@ -2711,4 +2729,205 @@ th {
   .floating-graph-btn:hover {
     transform: scale(1.08);
   }
+}
+
+/* Player Management & Saved Players Picker */
+.player-manager,
+.player-manager-compact {
+  display: grid;
+  gap: 18px;
+}
+
+.saved-players-list-section {
+  display: grid;
+  gap: 12px;
+}
+
+.saved-players-list-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.saved-player-search {
+  min-width: 200px;
+  max-width: 280px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 252, 245, 0.9);
+  color: var(--text);
+}
+
+.saved-player-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.saved-player-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(255, 251, 242, 0.72);
+}
+
+.saved-player-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.saved-player-color-label {
+  font-size: 0.85rem;
+}
+
+.saved-player-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.saved-player-edit-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.saved-player-edit-form input:not([type='checkbox']):not([type='color']) {
+  flex: 1 1 160px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fffdf8;
+}
+
+.saved-player-color-toggle {
+  margin: 0;
+}
+
+.saved-player-color-input {
+  width: 40px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.ghost-btn,
+.secondary-btn,
+.danger-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 0.88rem;
+  border-radius: 999px;
+}
+
+.ghost-btn {
+  background: rgba(255, 251, 242, 0.85);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+
+.secondary-btn {
+  background: linear-gradient(135deg, var(--accent-2), #0ea5a2);
+  color: #fff;
+  border-color: transparent;
+}
+
+.danger-btn {
+  background: rgba(143, 29, 20, 0.1);
+  color: var(--accent-2);
+  border: 1px solid rgba(143, 29, 20, 0.28);
+  box-shadow: none;
+}
+
+.danger-btn:hover {
+  background: rgba(143, 29, 20, 0.18);
+}
+
+.saved-picker-section {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: rgba(255, 250, 240, 0.65);
+  display: grid;
+  gap: 12px;
+}
+
+.saved-picker-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.saved-picker-header p {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+}
+
+.saved-picker-manager-box {
+  padding: 14px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  background: rgba(247, 239, 221, 0.72);
+}
+
+.saved-player-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.saved-player-chip {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(102, 61, 21, 0.3);
+  background: rgba(255, 253, 248, 0.95);
+  color: var(--text);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.saved-player-chip:hover:not(:disabled) {
+  background: linear-gradient(180deg, #fff5d6, #f4d68c);
+}
+
+.saved-player-chip.added,
+.saved-player-chip:disabled {
+  opacity: 0.62;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+}
+
+.saved-chip-plus {
+  font-weight: 700;
+  color: var(--accent-2);
+}
+
+.saved-chip-badge {
+  font-style: normal;
+  font-size: 0.8rem;
+  color: #0f766e;
 }

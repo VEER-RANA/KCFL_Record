@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import gamesRouter from './games.js';
+import playersRouter from './players.js';
 
 const router = Router();
 
@@ -8,5 +9,6 @@ router.get('/health', (_request, response) => {
 });
 
 router.use('/games', gamesRouter);
+router.use('/players', playersRouter);
 
 export default router;

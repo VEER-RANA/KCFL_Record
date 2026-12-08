@@ -1,4 +1,4 @@
-import type { GameSettings, GameSnapshot } from './types';
+import type { GameSettings, GameSnapshot, SavedPlayer } from './types';
 
 function isLoopbackHost(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1';
@@ -41,7 +41,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
 
   if (!response.ok) {
-    throw new Error(`Request failed with status ${response.status}`);
+    let errorMessage = `Request failed with status ${response.status}`;
+    try {
+      const errorData = (await response.json()) as { message?: string };
+      if (errorData?.message) {
+        errorMessage = errorData.message;
+      }
+    } catch {
+      // Ignore JSON parse errors on non-JSON error responses.
+    }
+    throw new Error(errorMessage);
   }
 
   return response.json() as Promise<T>;
@@ -69,6 +78,12 @@ export function renamePlayer(code: string, payload: { playerId: string; newName:
   return request<{ game: GameSnapshot }>(`/games/${code}/rename-player`, {
     method: 'PATCH',
     body: JSON.stringify(payload)
+  });
+}
+
+export function removePlayerFromGame(code: string, playerId: string) {
+  return request<{ game: GameSnapshot }>(`/games/${code}/players/${playerId}`, {
+    method: 'DELETE'
   });
 }
 
@@ -100,5 +115,29 @@ export function extendDistribution(code: string, payload: { rowsToAdd: number })
 export function endGameRequest(code: string) {
   return request<{ game: GameSnapshot }>(`/games/${code}/end-game`, {
     method: 'POST'
+  });
+}
+
+export function fetchSavedPlayers() {
+  return request<{ players: SavedPlayer[] }>('/players');
+}
+
+export function createSavedPlayer(payload: { name: string; defaultColor?: string }) {
+  return request<{ player: SavedPlayer }>('/players', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export function updateSavedPlayer(id: string, payload: { name?: string; defaultColor?: string | null }) {
+  return request<{ player: SavedPlayer }>(`/players/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload)
+  });
+}
+
+export function deleteSavedPlayer(id: string) {
+  return request<{ deleted: boolean; id: string }>(`/players/${id}`, {
+    method: 'DELETE'
   });
 }
