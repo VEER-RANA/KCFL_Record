@@ -274,9 +274,6 @@ export function PlayerManager({ players: externalPlayers, onPlayersChange, compa
                           title={player.defaultColor ? `Default color: ${player.defaultColor}` : 'Random color'}
                         />
                         <strong>{player.name}</strong>
-                        <span className="muted saved-player-color-label">
-                          {player.defaultColor ? player.defaultColor : 'Auto color'}
-                        </span>
                       </div>
                       <div className="saved-player-row-actions">
                         <button
