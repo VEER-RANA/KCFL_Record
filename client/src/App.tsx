@@ -13,10 +13,11 @@ export function App() {
   useEffect(() => {
     if (!hasMountedRef.current) {
       hasMountedRef.current = true;
+      showRouteTransition('Shuffling table...', 900);
       return;
     }
 
-    showRouteTransition();
+    showRouteTransition('Loading table...', 620);
   }, [location.hash, location.pathname, location.search, showRouteTransition]);
 
   return (

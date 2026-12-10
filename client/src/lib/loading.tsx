@@ -84,9 +84,23 @@ export function GlobalLoadingProvider({ children }: { children: ReactNode }) {
       {children}
       <div className={`global-loading-overlay ${isLoading ? 'visible' : ''}`} role="status" aria-live="polite" aria-hidden={!isLoading}>
         <div className="global-loading-card">
-          <div className="loading-logo" aria-hidden="true">
-            <img src="/KCFL_removed.png" alt="KCFL logo" className="loading-logo-core" />
-            <span className="loading-logo-ring" />
+          <div className="card-cross-stage" aria-hidden="true">
+            <div className="playing-card-anim card-spade">
+              <span className="card-corner">A♠</span>
+              <span className="card-pip">♠</span>
+            </div>
+            <div className="playing-card-anim card-diamond">
+              <span className="card-corner">A♦</span>
+              <span className="card-pip">♦</span>
+            </div>
+            <div className="playing-card-anim card-club">
+              <span className="card-corner">A♣</span>
+              <span className="card-pip">♣</span>
+            </div>
+            <div className="playing-card-anim card-heart">
+              <span className="card-corner">A♥</span>
+              <span className="card-pip">♥</span>
+            </div>
           </div>
           <p>{loadingMessage}</p>
         </div>
