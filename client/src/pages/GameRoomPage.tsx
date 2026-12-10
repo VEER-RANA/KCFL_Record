@@ -33,6 +33,10 @@ export function GameRoomPage() {
   const [editRound, setEditRound] = useState<number | null>(null);
   const [showSaveToast, setShowSaveToast] = useState(false);
   const [savingEdits, setSavingEdits] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState<'connected' | 'reconnecting' | 'offline'>(() => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return 'offline';
+    return socket.connected ? 'connected' : 'reconnecting';
+  });
   const currentGameCodeRef = useRef<string>('');
   const saveToastTimeoutRef = useRef<number | undefined>(undefined);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -118,6 +122,33 @@ export function GameRoomPage() {
 
     return resolved;
   }, [playerColumns]);
+
+  const playerStreaks = useMemo(() => {
+    const streaks: Record<string, number> = {};
+    const rows = game?.distribution ?? [];
+    const gameBids = game?.bids ?? {};
+
+    for (const player of playerColumns) {
+      streaks[player.id] = 0;
+    }
+
+    for (const row of rows) {
+      const roundBids = gameBids[row.round];
+      if (!roundBids) continue;
+
+      for (const player of playerColumns) {
+        const entry = roundBids[player.id];
+        if (!entry) continue;
+        if (entry.status === 'success') {
+          streaks[player.id] = (streaks[player.id] ?? 0) + 1;
+        } else if (entry.status === 'fail') {
+          streaks[player.id] = 0;
+        }
+      }
+    }
+
+    return streaks;
+  }, [game?.bids, game?.distribution, playerColumns]);
 
   const getLocalPlayerId = (code: string) => {
     if (typeof window === 'undefined') return null;
@@ -230,21 +261,51 @@ export function GameRoomPage() {
 
     function syncLatestGame() {
       if (!code || currentGameCodeRef.current !== code) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setConnectionStatus('offline');
+        return;
+      }
       void fetchGame(code)
         .then((response) => {
           if (currentGameCodeRef.current === code) {
             setGame(response.game);
             populateBidsFromGame(response.game);
+            setConnectionStatus(socket.connected ? 'connected' : 'reconnecting');
           }
         })
         .catch(() => {
-          // Ignore transient sync errors; next update or reconnect will retry.
+          setConnectionStatus(
+            typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'reconnecting'
+          );
         });
     }
 
     function handleSocketConnect() {
+      setConnectionStatus(
+        typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'connected'
+      );
       socket.emit('game:join', code);
       syncLatestGame();
+    }
+
+    function handleSocketDisconnect() {
+      setConnectionStatus(
+        typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'reconnecting'
+      );
+    }
+
+    function handleOnline() {
+      setConnectionStatus(socket.connected ? 'connected' : 'reconnecting');
+      if (!socket.connected) {
+        socket.connect();
+      } else {
+        socket.emit('game:join', code);
+        syncLatestGame();
+      }
+    }
+
+    function handleOffline() {
+      setConnectionStatus('offline');
     }
 
     function handleVisibilityChange() {
@@ -264,14 +325,24 @@ export function GameRoomPage() {
     socket.off('game:update', handleGameUpdate);
     socket.off('bid:live', handleLiveBid);
     socket.off('connect', handleSocketConnect);
+    socket.off('disconnect', handleSocketDisconnect);
+    socket.off('connect_error', handleSocketDisconnect);
     socket.on('game:update', handleGameUpdate);
     socket.on('bid:live', handleLiveBid);
     socket.on('connect', handleSocketConnect);
+    socket.on('disconnect', handleSocketDisconnect);
+    socket.on('connect_error', handleSocketDisconnect);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
-    if (socket.connected) {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setConnectionStatus('offline');
+    } else if (socket.connected) {
+      setConnectionStatus('connected');
       socket.emit('game:join', code);
     } else {
+      setConnectionStatus('reconnecting');
       socket.connect();
     }
 
@@ -279,6 +350,10 @@ export function GameRoomPage() {
       socket.off('game:update', handleGameUpdate);
       socket.off('bid:live', handleLiveBid);
       socket.off('connect', handleSocketConnect);
+      socket.off('disconnect', handleSocketDisconnect);
+      socket.off('connect_error', handleSocketDisconnect);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       socket.emit('game:leave');
       currentGameCodeRef.current = '';
@@ -311,12 +386,16 @@ export function GameRoomPage() {
     };
   }, []);
 
-    if (!game) {
+  if (!game) {
+    if (!error) {
+      return null;
+    }
+
     return (
       <section className="panel">
         <div className="panel-heading">
           <h3>Game Room</h3>
-          <p>{error || 'Loading game...'}</p>
+          <p>{error}</p>
         </div>
       </section>
     );
@@ -869,6 +948,30 @@ export function GameRoomPage() {
               {activeGame.distribution.find((d) => d.round === modalRound)?.label}
             </p>
 
+            {(() => {
+              const modalCardCount = getCardCountForRound(modalRound);
+              const modalTotalBids = getTotalBidCount(modalBids);
+              const isEqualToCards = modalCardCount > 0 && modalTotalBids === modalCardCount;
+              const diff = modalCardCount - modalTotalBids;
+
+              return (
+                <div className={`bids-total-banner ${isEqualToCards ? 'is-warning' : ''}`} aria-live="polite">
+                  <span>
+                    Total bids: <strong>{modalTotalBids}</strong> / {modalCardCount} cards
+                  </span>
+                  {modalCardCount > 0 ? (
+                    <span className="bids-total-note">
+                      {isEqualToCards
+                        ? 'Equal to cards — adjust a bid'
+                        : diff > 0
+                          ? `${diff} under`
+                          : `${Math.abs(diff)} over`}
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })()}
+
 
             <div className="bids-modal-list">
               {activeGame.players.map((p) => {
@@ -980,7 +1083,29 @@ export function GameRoomPage() {
         <div>
           <p className="eyebrow">Live room</p>
           <h2>{activeGame.name}</h2>
-          <p className="muted">Room code {activeGame.code}</p>
+          <p className="muted room-meta-line">
+            <span>Room code {activeGame.code}</span>
+            <span aria-hidden="true">•</span>
+            <span
+              className={`connection-status-inline ${connectionStatus}`}
+              role="status"
+              aria-live="polite"
+              title={
+                connectionStatus === 'connected'
+                  ? 'Real-time connection active'
+                  : connectionStatus === 'offline'
+                    ? 'Internet disconnected'
+                    : 'Reconnecting to room...'
+              }
+            >
+              <span className="connection-status-dot" aria-hidden="true" />
+              {connectionStatus === 'connected'
+                ? 'Online'
+                : connectionStatus === 'offline'
+                  ? 'Offline'
+                  : 'Reconnecting...'}
+            </span>
+          </p>
           <div className="room-metrics" aria-label="Room summary">
             {roomMetrics.map((metric) => (
               <div key={metric.label} className="metric-chip">
@@ -1025,13 +1150,21 @@ export function GameRoomPage() {
           <p>Sorted by total score</p>
         </div>
         <ol className="ranking-list">
-          {activeGame.ranking.map((entry, index) => (
-            <li key={entry.playerId}>
-              <span>{index + 1}</span>
-              <strong>{entry.playerName}</strong>
-              <em>{entry.totalScore} pts</em>
-            </li>
-          ))}
+          {activeGame.ranking.map((entry, index) => {
+            const streak = playerStreaks[entry.playerId] ?? 0;
+            return (
+              <li key={entry.playerId}>
+                <span>{index + 1}</span>
+                <strong>{entry.playerName}</strong>
+                {streak >= 3 ? (
+                  <em className="streak-pill" title={`${streak} consecutive wins`}>
+                    🔥 {streak}x
+                  </em>
+                ) : null}
+                <em>{entry.totalScore} pts</em>
+              </li>
+            );
+          })}
         </ol>
       </section>
 

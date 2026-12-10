@@ -3,6 +3,7 @@ import { GameModel } from '../models/Game.js';
 import type { BidCell, GameSettings, GameSnapshot } from '../types.js';
 
 const GAME_TTL_MS = 60 * 60 * 1000;
+const gameBidQueues = new Map<string, Promise<unknown>>();
 const PLAYER_COLOR_PALETTE = [
   '#22c55e',
   '#38bdf8',
@@ -279,7 +280,23 @@ export async function extendGameDistribution(code: string, rowsToAdd: number) {
   return savedDoc ? toSnapshot(savedDoc as Record<string, unknown>) : null;
 }
 
-export async function updateBid(code: string, round: number, playerId: string, bid: number, completed: boolean) {
+export function updateBid(code: string, round: number, playerId: string, bid: number, completed: boolean) {
+  const previous = gameBidQueues.get(code) ?? Promise.resolve();
+  const next = previous
+    .catch(() => undefined)
+    .then(() => executeUpdateBid(code, round, playerId, bid, completed));
+
+  gameBidQueues.set(code, next);
+  next.finally(() => {
+    if (gameBidQueues.get(code) === next) {
+      gameBidQueues.delete(code);
+    }
+  });
+
+  return next;
+}
+
+async function executeUpdateBid(code: string, round: number, playerId: string, bid: number, completed: boolean) {
   const bidCell: BidCell = {
     bid,
     completed,

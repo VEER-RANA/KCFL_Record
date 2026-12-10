@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { CreateGamePage } from './CreateGamePage';
 import { JoinGamePage } from './JoinGamePage';
 import { PlayersPage } from './PlayersPage';
@@ -9,45 +9,38 @@ interface EntryPageProps {
   initialMode: EntryMode;
 }
 
-export function EntryPage({ initialMode }: EntryPageProps) {
-  const [mode, setMode] = useState<EntryMode>(initialMode);
+const ENTRY_TABS: ReadonlyArray<{ mode: EntryMode; label: string; path: string }> = [
+  { mode: 'join', label: 'Join room', path: '/join' },
+  { mode: 'create', label: 'Create game', path: '/create' },
+  { mode: 'players', label: 'Players', path: '/players' }
+];
 
-  useEffect(() => {
-    setMode(initialMode);
-  }, [initialMode]);
+export function EntryPage({ initialMode }: EntryPageProps) {
+  const navigate = useNavigate();
 
   return (
     <section className="entry-shell">
       <header className="panel entry-switch-panel">
         <div className="entry-switch-actions" role="tablist" aria-label="Choose room action">
-          <button
-            type="button"
-            className={`entry-switch-btn ${mode === 'join' ? 'active' : ''}`}
-            onClick={() => setMode('join')}
-            aria-pressed={mode === 'join'}
-          >
-            Join room
-          </button>
-          <button
-            type="button"
-            className={`entry-switch-btn ${mode === 'create' ? 'active' : ''}`}
-            onClick={() => setMode('create')}
-            aria-pressed={mode === 'create'}
-          >
-            Create game
-          </button>
-          <button
-            type="button"
-            className={`entry-switch-btn ${mode === 'players' ? 'active' : ''}`}
-            onClick={() => setMode('players')}
-            aria-pressed={mode === 'players'}
-          >
-            Players
-          </button>
+          {ENTRY_TABS.map((tab) => (
+            <button
+              key={tab.mode}
+              type="button"
+              className={`entry-switch-btn ${initialMode === tab.mode ? 'active' : ''}`}
+              onClick={() => {
+                if (initialMode !== tab.mode) {
+                  navigate(tab.path);
+                }
+              }}
+              aria-pressed={initialMode === tab.mode}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </header>
 
-      {mode === 'join' ? <JoinGamePage /> : mode === 'create' ? <CreateGamePage /> : <PlayersPage />}
+      {initialMode === 'join' ? <JoinGamePage /> : initialMode === 'create' ? <CreateGamePage /> : <PlayersPage />}
     </section>
   );
 }
